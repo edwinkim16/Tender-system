@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MetaMask Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .connected { background: #d4edda; color: #155724; }
+        .disconnected { background: #f8d7da; color: #721c24; }
+        .form {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+            display: none;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+        .wallet-info {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>MetaMask Connection Test</h1>
+    
+    <div id="status" class="status disconnected">
+        <strong>Status:</strong> <span id="statusText">Checking MetaMask...</span>
+    </div>
+    
+    <button id="connectBtn" onclick="connectWallet()">Connect MetaMask</button>
+    <button id="disconnectBtn" onclick="disconnectWallet()" style="display: none;">Disconnect</button>
+    
+    <div id="walletInfo" class="wallet-info" style="display: none;">
+        <strong>Wallet Address:</strong> <span id="walletAddress"></span><br>
+        <strong>Network:</strong> <span id="networkName"></span>
+    </div>
+    
+    <div id="testForm" class="form">
+        <h3>Test Form (should be visible when connected)</h3>
+        <p>This form should appear when MetaMask is connected.</p>
+        <input type="text" placeholder="Test input" style="width: 100%; padding: 10px; margin: 10px 0;">
+        <button>Test Button</button>
+    </div>
+    
+    <div id="debug" style="background: #f8f9fa; padding: 15px; margin: 20px 0; border-radius: 5px;">
+        <h4>Debug Info:</h4>
+        <div id="debugContent"></div>
+    </div>
+
+    <script>
+        let isConnected = false;
+        let currentAccount = null;
+        
+        function log(message) {
+            console.log(message);
+            const debugContent = document.getElementById('debugContent');
+            debugContent.innerHTML += '<div>' + new Date().toLocaleTimeString() + ': ' + message + '</div>';
+        }
+        
+        function updateStatus(text, className) {
+            const status = document.getElementById('status');
+            const statusText = document.getElementById('statusText');
+            
+            status.className = 'status ' + className;
+            statusText.textContent = text;
+            
+            log('Status updated: ' + text);
+        }
+        
+        function showForm() {
+            log('Showing form...');
+            const form = document.getElementById('testForm');
+            form.style.display = 'block';
+            log('Form display style set to: ' + form.style.display);
+        }
+        
+        function hideForm() {
+            log('Hiding form...');
+            const form = document.getElementById('testForm');
+            form.style.display = 'none';
+        }
+        
+        function showWalletInfo() {
+            const walletInfo = document.getElementById('walletInfo');
+            const walletAddress = document.getElementById('walletAddress');
+            const networkName = document.getElementById('networkName');
+            
+            walletAddress.textContent = currentAccount;
+            networkName.textContent = 'Hardhat Local Network';
+            walletInfo.style.display = 'block';
+            
+            log('Wallet info displayed for: ' + currentAccount);
+        }
+        
+        function checkMetaMask() {
+            log('Checking MetaMask availability...');
+            
+            if (typeof window.ethereum !== 'undefined') {
+                log('MetaMask detected');
+                updateStatus('MetaMask detected', 'disconnected');
+                document.getElementById('connectBtn').disabled = false;
+                
+                // Check if already connected
+                checkConnection();
+            } else {
+                log('MetaMask not installed');
+                updateStatus('MetaMask not installed', 'disconnected');
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('connectBtn').textContent = 'Install MetaMask First';
+            }
+        }
+        
+        async function checkConnection() {
+            try {
+                log('Checking existing connection...');
+                const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                log('Accounts found: ' + accounts.length);
+                
+                if (accounts.length > 0) {
+                    currentAccount = accounts[0];
+                    isConnected = true;
+                    log('Already connected with: ' + currentAccount);
+                    updateStatus('Wallet connected', 'connected');
+                    showForm();
+                    showWalletInfo();
+                    updateButtons();
+                } else {
+                    log('No existing connection');
+                }
+            } catch (error) {
+                log('Error checking connection: ' + error.message);
+            }
+        }
+        
+        async function connectWallet() {
+            try {
+                log('Requesting account access...');
+                updateStatus('Connecting...', 'disconnected');
+                
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                log('Accounts returned: ' + accounts.length);
+                
+                if (accounts.length > 0) {
+                    currentAccount = accounts[0];
+                    isConnected = true;
+                    log('Connected successfully with: ' + currentAccount);
+                    updateStatus('Wallet connected', 'connected');
+                    showForm();
+                    showWalletInfo();
+                    updateButtons();
+                }
+                
+            } catch (error) {
+                log('Connection error: ' + error.message);
+                updateStatus('Connection failed: ' + error.message, 'disconnected');
+            }
+        }
+        
+        function disconnectWallet() {
+            log('Disconnecting wallet...');
+            isConnected = false;
+            currentAccount = null;
+            updateStatus('Wallet disconnected', 'disconnected');
+            hideForm();
+            document.getElementById('walletInfo').style.display = 'none';
+            updateButtons();
+        }
+        
+        function updateButtons() {
+            const connectBtn = document.getElementById('connectBtn');
+            const disconnectBtn = document.getElementById('disconnectBtn');
+            
+            if (isConnected) {
+                connectBtn.style.display = 'none';
+                disconnectBtn.style.display = 'inline-block';
+            } else {
+                connectBtn.style.display = 'inline-block';
+                disconnectBtn.style.display = 'none';
+            }
+        }
+        
+        // Listen for account changes
+        if (typeof window.ethereum !== 'undefined') {
+            window.ethereum.on('accountsChanged', (accounts) => {
+                log('Account change detected: ' + accounts.length + ' accounts');
+                if (accounts.length === 0) {
+                    disconnectWallet();
+                } else {
+                    currentAccount = accounts[0];
+                    log('Account changed to: ' + currentAccount);
+                    showWalletInfo();
+                }
+            });
+            
+            window.ethereum.on('chainChanged', () => {
+                log('Network changed, reloading page...');
+                window.location.reload();
+            });
+        }
+        
+        // Initialize on page load
+        window.addEventListener('load', function() {
+            log('Page loaded, initializing...');
+            checkMetaMask();
+        });
+    </script>
+</body>
+</html>
